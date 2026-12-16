@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Remote Desktop Viewer</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="auth-overlay" class="overlay">
+    <form id="auth-form" class="card">
+      <h2>Enter Access Code</h2>
+      <input id="code-input" type="password" autocomplete="off" placeholder="Access code" required />
+      <button type="submit">Connect</button>
+      <p id="auth-status"></p>
+    </form>
+  </div>
+
+  <div id="workspace" class="hidden">
+    <header class="toolbar">
+      <span id="fps-badge">0 FPS</span>
+      <button id="toggle-ios-kb" type="button">iPad Keyboard</button>
+      <button id="toggle-ext-kb" type="button">F1–F12 &amp; Extra Keys</button>
+      <button id="right-click-btn" type="button">Right Click</button>
+      <button id="ctrl-alt-del-btn" type="button">Ctrl+Alt+Del</button>
+    </header>
+
+    <main id="stage">
+      <canvas id="screen-canvas"></canvas>
+      <input id="hw-key-catcher" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" />
+    </main>
+
+    <section id="ext-keyboard" class="hidden" aria-label="Extended Keys"></section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
