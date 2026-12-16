@@ -4,15 +4,30 @@ const WebSocket = require('ws');
 const screenshot = require('screenshot-desktop');
 const { mouse, keyboard, screen, Button, Key } = require('@nut-tree-fork/nut-js');
 
+mouse.config.autoDelayMs = 0;
+keyboard.config.autoDelayMs = 0;
+
 let mainWindow = null;
 let ws = null;
 let streaming = false;
+let capturingFrame = false;
+let streamTimer = null;
 let framesSent = 0;
+let cachedWidth = null;
+let cachedHeight = null;
 
 function sendStatus(status) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('status-update', { status, frames: framesSent });
   }
+}
+
+async function getScreenSize() {
+  if (!cachedWidth || !cachedHeight) {
+    cachedWidth = await screen.width();
+    cachedHeight = await screen.height();
+  }
+  return { width: cachedWidth, height: cachedHeight };
 }
 
 function mapKey(msg) {
@@ -59,8 +74,7 @@ function mapKey(msg) {
 async function handleRemoteCommand(msg) {
   try {
     if (msg.type === 'mouse') {
-      const width = await screen.width();
-      const height = await screen.height();
+      const { width, height } = await getScreenSize();
 
       if (typeof msg.x === 'number' && typeof msg.y === 'number') {
         await mouse.setPosition({
@@ -85,6 +99,11 @@ async function handleRemoteCommand(msg) {
     }
 
     if (msg.type === 'key') {
+      if (msg.action === 'type' && typeof msg.text === 'string' && msg.text.length > 0) {
+        await keyboard.type(msg.text);
+        return;
+      }
+
       const mapped = mapKey(msg);
       if (mapped) {
         if (msg.action === 'down') await keyboard.pressKey(mapped);
@@ -108,33 +127,49 @@ async function handleRemoteCommand(msg) {
   }
 }
 
-async function streamLoop(fps) {
-  if (streaming) return;
+function startStreamLoop(fps) {
+  stopStreamLoop();
   streaming = true;
-  const intervalMs = Math.max(1, Math.floor(1000 / Math.min(60, Math.max(1, fps))));
+  cachedWidth = null;
+  cachedHeight = null;
 
-  while (streaming && ws && ws.readyState === WebSocket.OPEN) {
-    const start = Date.now();
+  const clampedFps = Math.min(60, Math.max(1, Number(fps) || 60));
+  const intervalMs = Math.max(8, Math.floor(1000 / clampedFps));
+
+  const tick = async () => {
+    if (!streaming || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (capturingFrame) return;
+    if (ws.bufferedAmount > 2 * 1024 * 1024) return;
+
+    capturingFrame = true;
     try {
       const jpgBuffer = await screenshot({ format: 'jpg' });
       if (streaming && ws && ws.readyState === WebSocket.OPEN) {
         ws.send(jpgBuffer, { binary: true });
         framesSent += 1;
-        if (framesSent % 10 === 0) sendStatus('Streaming');
+        if (framesSent % 15 === 0) sendStatus('Streaming');
       }
     } catch (err) {
       sendStatus(`Capture error: ${err.message}`);
+    } finally {
+      capturingFrame = false;
     }
+  };
 
-    const elapsed = Date.now() - start;
-    await new Promise((r) => setTimeout(r, Math.max(1, intervalMs - elapsed)));
-  }
+  tick();
+  streamTimer = setInterval(tick, intervalMs);
+}
 
+function stopStreamLoop() {
   streaming = false;
+  if (streamTimer) {
+    clearInterval(streamTimer);
+    streamTimer = null;
+  }
 }
 
 function stopConnection() {
-  streaming = false;
+  stopStreamLoop();
   if (ws) {
     ws.removeAllListeners();
     ws.close();
@@ -169,7 +204,7 @@ ipcMain.on('start-stream', (_event, { url, code, fps }) => {
       const msg = JSON.parse(raw.toString());
       if (msg.type === 'auth_ok') {
         sendStatus('Streaming');
-        streamLoop(fps);
+        startStreamLoop(fps);
       } else if (msg.type === 'auth_fail') {
         sendStatus('Invalid access code.');
         stopConnection();
@@ -182,12 +217,12 @@ ipcMain.on('start-stream', (_event, { url, code, fps }) => {
   });
 
   ws.on('close', () => {
-    streaming = false;
+    stopStreamLoop();
     sendStatus('Disconnected');
   });
 
   ws.on('error', (err) => {
-    streaming = false;
+    stopStreamLoop();
     sendStatus(`Connection error: ${err.message}`);
   });
 });
