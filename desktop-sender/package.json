@@ -1,0 +1,13 @@
+{
+  "name": "remote-desktop-sender",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node sender.js"
+  },
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^3.9.0",
+    "screenshot-desktop": "^1.15.0",
+    "ws": "^8.18.0"
+  }
+}
