@@ -1,0 +1,12 @@
+{
+  "name": "remote-desktop-sender",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node sender.js"
+  },
+  "dependencies": {
+    "screenshot-desktop": "^1.15.0",
+    "ws": "^8.18.0"
+  }
+}
