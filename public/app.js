@@ -17,6 +17,7 @@ let isAuthed = false;
 let frameCount = 0;
 let lastFpsTick = performance.now();
 let lastMoveSend = 0;
+let downPoint = null;
 const activeModifiers = new Set();
 
 const EXT_KEY_ROWS = [
@@ -95,7 +96,7 @@ ws.addEventListener('message', async (event) => {
       isAuthed = true;
       authOverlay.classList.add('hidden');
       workspace.classList.remove('hidden');
-      keyCatcher.focus();
+      keyCatcher.focus({ preventScroll: true });
     } else if (msg.type === 'auth_fail') {
       authStatus.textContent = 'Wrong access code.';
     }
@@ -132,29 +133,41 @@ function getNormalizedCoords(clientX, clientY) {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  canvas.setPointerCapture(e.pointerId);
-  keyCatcher.focus();
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  keyCatcher.focus({ preventScroll: true });
   const pt = getNormalizedCoords(e.clientX, e.clientY);
   if (!pt) return;
+  downPoint = pt;
   const button = e.button === 2 ? 'right' : 'left';
   sendControl({ type: 'mouse', action: 'down', button, x: pt.x, y: pt.y });
 });
 
 canvas.addEventListener('pointermove', (e) => {
   const now = performance.now();
-  if (now - lastMoveSend < 14) return;
+  if (now - lastMoveSend < 12) return;
   lastMoveSend = now;
   const pt = getNormalizedCoords(e.clientX, e.clientY);
   if (!pt) return;
   sendControl({ type: 'mouse', action: 'move', x: pt.x, y: pt.y });
 });
 
-canvas.addEventListener('pointerup', (e) => {
-  const pt = getNormalizedCoords(e.clientX, e.clientY);
-  if (!pt) return;
+function finishPointer(e, isCancel = false) {
+  const pt = getNormalizedCoords(e.clientX, e.clientY) || downPoint;
   const button = e.button === 2 ? 'right' : 'left';
-  sendControl({ type: 'mouse', action: 'up', button, x: pt.x, y: pt.y });
-});
+  if (pt) {
+    sendControl({ type: 'mouse', action: 'up', button, x: pt.x, y: pt.y });
+    if (!isCancel && downPoint) {
+      const dist = Math.hypot(pt.x - downPoint.x, pt.y - downPoint.y);
+      if (dist < 0.015) {
+        sendControl({ type: 'mouse', action: 'click', button, x: pt.x, y: pt.y });
+      }
+    }
+  }
+  downPoint = null;
+}
+
+canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -165,6 +178,7 @@ canvas.addEventListener('wheel', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (!isAuthed) return;
+  if (e.key === 'Unidentified' && e.target === keyCatcher) return;
   e.preventDefault();
   sendControl({
     type: 'key',
@@ -176,6 +190,7 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('keyup', (e) => {
   if (!isAuthed) return;
+  if (e.key === 'Unidentified' && e.target === keyCatcher) return;
   e.preventDefault();
   sendControl({
     type: 'key',
@@ -185,8 +200,18 @@ document.addEventListener('keyup', (e) => {
   });
 });
 
+keyCatcher.addEventListener('input', () => {
+  if (!isAuthed) return;
+  const val = keyCatcher.value;
+  if (!val) return;
+  for (const ch of val) {
+    sendControl({ type: 'key', action: 'type', text: ch });
+  }
+  keyCatcher.value = '';
+});
+
 document.getElementById('toggle-ios-kb').addEventListener('click', () => {
-  keyCatcher.focus();
+  keyCatcher.focus({ preventScroll: true });
 });
 
 document.getElementById('toggle-ext-kb').addEventListener('click', () => {
