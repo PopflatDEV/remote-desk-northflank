@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Northflank Screen Connector</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    label {
+      font-size: 13px;
+      color: #8b949e;
+    }
+    input {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: #161b22;
+      color: #e6edf3;
+      font-size: 14px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid #2ea043;
+      background: #238636;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.stop {
+      background: #da3633;
+      border-color: #f85149;
+    }
+    .status-box {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="field">
+    <label for="wss-url">Northflank WebSocket URL (starts with wss://)</label>
+    <input id="wss-url" type="text" placeholder="wss://your-service.code.run" />
+  </div>
+
+  <div class="field">
+    <label for="access-code">Access Code</label>
+    <input id="access-code" type="password" placeholder="Enter your ACCESS_CODE" />
+  </div>
+
+  <div class="field">
+    <label for="fps-input">Target FPS (1–60)</label>
+    <input id="fps-input" type="number" min="1" max="60" value="60" />
+  </div>
+
+  <div class="row">
+    <button id="connect-btn" type="button">Connect</button>
+    <button id="disconnect-btn" class="stop" type="button">Disconnect</button>
+  </div>
+
+  <div class="status-box">
+    <div><strong>Status:</strong> <span id="status-text">Disconnected</span></div>
+    <div><strong>Frames Sent:</strong> <span id="frames-text">0</span></div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+    const wssInput = document.getElementById('wss-url');
+    const codeInput = document.getElementById('access-code');
+    const fpsInput = document.getElementById('fps-input');
+    const connectBtn = document.getElementById('connect-btn');
+    const disconnectBtn = document.getElementById('disconnect-btn');
+    const statusText = document.getElementById('status-text');
+    const framesText = document.getElementById('frames-text');
+
+    connectBtn.addEventListener('click', () => {
+      ipcRenderer.send('start-stream', {
+        url: wssInput.value.trim(),
+        code: codeInput.value,
+        fps: Number(fpsInput.value) || 60
+      });
+    });
+
+    disconnectBtn.addEventListener('click', () => {
+      ipcRenderer.send('stop-stream');
+    });
+
+    ipcRenderer.on('status-update', (_event, data) => {
+      if (data.status) statusText.textContent = data.status;
+      if (typeof data.frames === 'number') framesText.textContent = String(data.frames);
+    });
+  </script>
+</body>
+</html>
