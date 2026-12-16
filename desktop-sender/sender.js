@@ -2,7 +2,7 @@ const WebSocket = require('ws');
 const screenshot = require('screenshot-desktop');
 const { mouse, keyboard, screen, Button, Key } = require('@nut-tree-fork/nut-js');
 
-const RELAY_WSS_URL = process.env.RELAY_WSS_URL || 'wss://YOUR-NORTHFLANK-ENDPOINT.code.run';
+const RELAY_WSS_URL = process.env.RELAY_WSS_URL || 'wss://display--remotedisplayservice--bx7zf5y4qymv.code.run';
 const ACCESS_CODE = process.env.ACCESS_CODE || '';
 const TARGET_FPS = Number(process.env.TARGET_FPS || 60);
 const FRAME_INTERVAL_MS = Math.max(1, Math.floor(1000 / TARGET_FPS));
