@@ -18,7 +18,11 @@ app.get('/health', (_req, res) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, maxPayload: 15 * 1024 * 1024 });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 15 * 1024 * 1024,
+  perMessageDeflate: false // Disable compression overhead for real-time 60/120 FPS binary frames
+});
 
 let senderSocket = null;
 const authedViewers = new Set();
@@ -31,7 +35,7 @@ wss.on('connection', (ws) => {
     if (isBinary) {
       if (ws.role === 'sender' && ws.authed) {
         for (const viewer of authedViewers) {
-          if (viewer.readyState === viewer.OPEN) {
+          if (viewer.readyState === viewer.OPEN && viewer.bufferedAmount < 1024 * 1024) {
             viewer.send(data, { binary: true });
           }
         }
@@ -65,8 +69,19 @@ wss.on('connection', (ws) => {
 
     if (!ws.authed) return;
 
+    // Forward viewer input commands to desktop sender
     if (ws.role === 'viewer' && senderSocket && senderSocket.readyState === senderSocket.OPEN) {
       senderSocket.send(JSON.stringify(msg));
+    }
+
+    // Forward sender telemetry (e.g., live PC cursor position) to all viewers
+    if (ws.role === 'sender') {
+      const payload = JSON.stringify(msg);
+      for (const viewer of authedViewers) {
+        if (viewer.readyState === viewer.OPEN) {
+          viewer.send(payload);
+        }
+      }
     }
   });
 
