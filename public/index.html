@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Remote Desktop</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
@@ -19,6 +19,9 @@
   <div id="workspace" class="hidden">
     <header class="toolbar">
       <span id="fps-badge">0 FPS</span>
+      <button id="autoconnect-btn" type="button" class="active-mod">AutoConnect: ON</button>
+      <button id="audio-btn" type="button">Sound: OFF</button>
+      <button id="fullscreen-btn" type="button">Fullscreen</button>
       <button id="toggle-ios-kb" type="button">iPad Keyboard</button>
       <button id="toggle-ext-kb" type="button">F1–F12 &amp; Extra Keys</button>
       <button id="right-click-btn" type="button">Right Click</button>
@@ -27,6 +30,7 @@
 
     <main id="stage">
       <canvas id="screen-canvas"></canvas>
+      <div id="virtual-cursor" style="position:absolute;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,0.9);border:2px solid #0969da;pointer-events:none;transform:translate(-50%,-50%);z-index:25;" class="hidden"></div>
       <input id="hw-key-catcher" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" />
     </main>
 
